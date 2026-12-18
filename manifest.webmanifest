@@ -1,0 +1,16 @@
+{
+  "name": "Jingjai Tree บันทึกต้นไม้",
+  "short_name": "Jingjai Tree",
+  "description": "บันทึกข้อมูลต้นไม้ภาคสนาม พร้อมรูปถ่ายและส่งออก DOCX/PDF",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#245f43",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
