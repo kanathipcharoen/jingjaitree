@@ -2,6 +2,7 @@
 const fmt = (v, d) => v == null ? '–' : v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false });
 const girth = t => t.trunk == null ? null : t.trunkType === 'D' ? t.trunk * Math.PI : t.trunk;
 const dia = t => t.trunk == null ? null : t.trunkType === 'D' ? t.trunk : t.trunk / Math.PI;
+const estMark = (t, k) => t.est && t.est[k] ? '~' : '';
 const thDate = s => { if (!s) return '–'; const [y, m, d] = s.split('-').map(Number); return `${d} ${['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][m - 1]} ${y + 543}`; };
 const byCode = (a, b) => a.code.localeCompare(b.code, 'th', { numeric: true });
 
@@ -17,11 +18,13 @@ const Report = {
   fields: (t, j) => [
     ['ชื่อ/รหัส', t.code], ['ชื่อต้นไม้', t.species || '–'],
     ['พิกัด N (ม.)', fmt(t.n, 3)], ['พิกัด E (ม.)', fmt(t.e, 3)],
-    ['เส้นรอบวงลำต้น', t.trunk == null ? '–' : fmt(girth(t), 1) + ' ซม.'], ['เส้นผ่านศูนย์กลางลำต้น', t.trunk == null ? '–' : fmt(dia(t), 1) + ' ซม.'],
-    ['ขนาดพุ่มใบ (Ø)', t.canopy == null ? '–' : fmt(t.canopy, 2) + ' ม.'],
+    ['เส้นรอบวงลำต้น', t.trunk == null ? '–' : estMark(t, 'trunk') + fmt(girth(t), 1) + ' ซม.'], ['เส้นผ่านศูนย์กลางลำต้น', t.trunk == null ? '–' : estMark(t, 'trunk') + fmt(dia(t), 1) + ' ซม.'],
+    ['ขนาดพุ่มใบ (Ø)', t.canopy == null ? '–' : estMark(t, 'canopy') + fmt(t.canopy, 2) + ' ม.'],
     ['ที่มาพิกัด', t.n == null ? '–' : t.gps != null ? `GPS มือถือ ±${Math.ceil(t.gps)} ม.` : 'กรอกเอง']],
-  row: (t, i) => [String(i + 1), null, t.code + (t.gps != null && t.n != null ? '*' : ''), t.species || '–', fmt(t.n, 3), fmt(t.e, 3), fmt(girth(t), 1), fmt(dia(t), 1), fmt(t.canopy, 2)],
-  note: trees => trees.some(t => t.gps != null && t.n != null) ? '* พิกัดจาก GPS ของมือถือ คลาดเคลื่อนได้หลายเมตร ใช้อ้างอิงเบื้องต้นเท่านั้น' : '',
+  row: (t, i) => [String(i + 1), null, t.code + (t.gps != null && t.n != null ? '*' : ''), t.species || '–', fmt(t.n, 3), fmt(t.e, 3), estMark(t, 'trunk') + fmt(girth(t), 1), estMark(t, 'trunk') + fmt(dia(t), 1), estMark(t, 'canopy') + fmt(t.canopy, 2)],
+  EST: '~ ขนาดประมาณจากรูปถ่าย เทียบกับไม้ที่รู้ความยาว',
+  hasEst: t => !!(t.est && (t.est.trunk || t.est.canopy)),
+  notes(trees) { return [trees.some(t => t.gps != null && t.n != null) && '* พิกัดจาก GPS ของมือถือ คลาดเคลื่อนได้หลายเมตร ใช้อ้างอิงเบื้องต้นเท่านั้น', trees.some(this.hasEst) && this.EST].filter(Boolean); },
   async photos(t, layout) {
     const out = [];
     for (const p of layout === 'table' ? t.photos.slice(0, 1) : t.photos) { const r = await Img.forReport(p.id, layout === 'table' ? 320 : 1100, layout === 'table'); if (r) out.push(r); }
@@ -90,7 +93,7 @@ const Report = {
       }
       F(0, 9.5, '#4b5a52'); if (y + 34 > BOT) y = page();
       put(`รวม ${trees.length} ต้น`, L, y + 6, W, 'right');
-      const n = this.note(trees); if (n) put(n, L, y + 6, W);
+      this.notes(trees).forEach((n, q) => put(n, L, y + 6 + q * 14, W));
     } else for (let i = 0; i < trees.length; i++) {
       const t = trees[i], ph = await this.photos(t, layout); let y = page(); if (!i) y = metaBlock(y);
       F(1, 20); put(t.code, L, y, W); const cw = doc.widthOfString(t.code);
@@ -98,6 +101,7 @@ const Report = {
       const f = this.fields(t, j).slice(2), col = W / 2;
       f.forEach(([k, v], q) => { const x = L + (q % 2) * col, yy = y + (q >> 1) * 21; F(0, 10.5, '#4b5a52'); put(k, x, yy + 3, col); F(1, 11.5); put(v, x, yy + 2, col - 10, 'right'); doc.moveTo(x, yy + 20).lineTo(x + col - 10, yy + 20).lineWidth(.5).stroke('#b9c6be'); });
       y += Math.ceil(f.length / 2) * 21 + 12;
+      if (this.hasEst(t)) { F(0, 9.5, '#4b5a52'); put(this.EST, L, y - 6, W); y += 12; }
       if (!ph.length) { F(0, 11, '#4b5a52'); put('ไม่มีรูปถ่าย', L, y + 8, W, 'center'); }
       const cols = ph.length > 1 ? 2 : 1, rows = Math.ceil(ph.length / cols) || 1, g = 4 * mm, bw = (W - g * (cols - 1)) / cols, bh = (BOT - y - g * (rows - 1)) / rows;
       ph.forEach((p, q) => { const k = Math.min(bw / p.w, bh / p.h), w = p.w * k, h = p.h * k; doc.image(p.buf, L + (q % cols) * (bw + g) + (bw - w) / 2, y + (q / cols | 0) * (bh + g), { width: w, height: h }); });
@@ -131,14 +135,15 @@ const Report = {
         tick(i + 1);
       }
       body.push(table(rows, ws, { top: hair, bottom: hair, left: no, right: no, insideHorizontal: hair, insideVertical: no }), P(T(`รวม ${trees.length} ต้น`), { alignment: 'right', spacing: { before: 100 } }));
-      if (this.note(trees)) body.push(P(T(this.note(trees), { size: 18, color: '4B5A52' })));
+      for (const n of this.notes(trees)) body.push(P(T(n, { size: 18, color: '4B5A52' })));
     } else for (let i = 0; i < trees.length; i++) {
       const t = trees[i], ph = await this.photos(t, layout), f = this.fields(t, j).slice(2), rows = [];
       body.push(P([T(t.code, { bold: true, size: 38 }), T('   ' + (t.species || ''), { size: 28 })], { pageBreakBefore: i > 0, keepNext: true, spacing: { after: 80 } }));
       for (let q = 0; q < f.length; q += 2) rows.push(new D.TableRow({ children: [0, 1].flatMap(k => [cell(P(T(f[q + k][0], { color: '4B5A52' }), { indent: { left: k ? 160 : 0 } }), 47), cell(P(T(f[q + k][1], { bold: true }), { alignment: 'right' }), 43)]) }));
       body.push(table(rows, [47, 43, 47, 43], { top: hair, bottom: hair, left: no, right: no, insideHorizontal: hair, insideVertical: no }), P([], { spacing: { after: 60 } }));
+      if (this.hasEst(t)) body.push(P(T(this.EST, { size: 18, color: '4B5A52' }), { spacing: { after: 60 } }));
       if (!ph.length) body.push(P(T('ไม่มีรูปถ่าย', { color: '4B5A52' }), { alignment: 'center' }));
-      const cols = ph.length > 1 ? 2 : 1, nr = Math.ceil(ph.length / cols) || 1, bw = 180 / cols - 4, bh = (i ? 188 : 164) / nr - 4, pr = [];
+      const cols = ph.length > 1 ? 2 : 1, nr = Math.ceil(ph.length / cols) || 1, bw = 180 / cols - 4, bh = ((i ? 188 : 164) - (this.hasEst(t) ? 8 : 0)) / nr - 4, pr = [];
       for (let q = 0; q < ph.length; q += cols) pr.push(new D.TableRow({ cantSplit: true, children: Array.from({ length: cols }, (_, k) => { const p = ph[q + k], z = p && Math.min(px(bw) / p.w, px(bh) / p.h); return cell(P(p ? pic(p, p.w * z, p.h * z) : [], { alignment: 'center' }), 180 / cols); }) }));
       if (pr.length) body.push(table(pr, Array(cols).fill(180 / cols), none));
       tick(i + 1);

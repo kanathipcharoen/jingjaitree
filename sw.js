@@ -1,6 +1,6 @@
 /* Jingjai Tree: ใช้งานออฟไลน์ — แก้ไฟล์ใดๆ ต้องเพิ่มเลขเวอร์ชันนี้ ไม่งั้นมือถือยังใช้ไฟล์เก่า */
-const CACHE = 'jingjaitree-v1';
-const FILES = ['./', 'css/app.css', 'js/geo.js', 'js/db.js', 'js/report.js', 'js/app.js',
+const CACHE = 'jingjaitree-v2';
+const FILES = ['./', 'css/app.css', 'js/geo.js', 'js/db.js', 'js/report.js', 'js/measure.js', 'js/app.js',
   'vendor/docx.js', 'vendor/pdfkit.js', 'fonts/Sarabun_400Regular.ttf', 'fonts/Sarabun_700Bold.ttf',
   'icons/logo.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'manifest.webmanifest',
   'samples/1.jpg', 'samples/2.jpg', 'samples/3.jpg', 'samples/4.jpg'];

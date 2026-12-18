@@ -9,6 +9,7 @@ const I = {
   plus: '<path d="M12 5v14M5 12h14"/>', cam: '<path d="M3 7.5h4l1.5-2.5h7L17 7.5h4V19H3z"/><circle cx="12" cy="13" r="3.6"/>',
   pics: '<path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/><circle cx="16" cy="9" r="1.2"/>',
   gps: '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.2"/>',
+  ruler: '<path d="M2.5 16 16 2.5 21.5 8 8 21.5zM6 12.5l2 2M9 9.5l3 3M12 6.5l2 2"/>',
   find: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', down: '<path d="m6 9 6 6 6-6"/>', back: '<path d="m15 5-7 7 7 7"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -62,7 +63,7 @@ function rows() {
       ${t.photos[0] ? `<span class="ph"><img src="${t.photos[0].thumb}" alt="">${t.photos.length > 1 ? `<i>${t.photos.length}</i>` : ''}</span>` : `<span class="ph">${symbol(t.canopy, dia(t), 70)}</span>`}
       <span class="tx"><span class="l1"><b>${esc(t.code)}</b> ${esc(t.species)}</span>
       <span class="ne">${t.n == null ? '' : `N ${fmt(t.n, 3)}<br>E ${fmt(t.e, 3)}${t.gps != null ? ` <em>GPS ±${Math.ceil(t.gps)} ม.</em>` : ''}`}</span>
-      <span class="sz">${[t.trunk != null && `รอบวง ${fmt(girth(t), 0)} ซม.`, t.canopy != null && `พุ่ม ${fmt(t.canopy, 1)} ม.`].filter(Boolean).join('  ·  ')}</span>
+      <span class="sz">${[t.trunk != null && `รอบวง ${estMark(t, 'trunk')}${fmt(girth(t), 0)} ซม.`, t.canopy != null && `พุ่ม ${estMark(t, 'canopy')}${fmt(t.canopy, 1)} ม.`].filter(Boolean).join('  ·  ')}</span>
       ${m.length ? `<span class="miss">ขาด ${m.join(', ')}</span>` : ''}</span></button></li>`; }).join('')}</ul>${ls.length ? '' : '<p class="none">ไม่พบต้นไม้ที่ค้นหา</p>'}`;
 }
 
@@ -73,7 +74,7 @@ const nextCode = () => {
   let n = +m[2], c; do { c = m[1] + String(++n).padStart(m[2].length, '0'); } while (S.trees.some(t => t.code === c)); return c;
 };
 function startDraft(t) {
-  const f = t ? { code: t.code, species: t.species, n: t.n ?? '', e: t.e ?? '', trunk: t.trunk ?? '', canopy: t.canopy ?? '', trunkType: t.trunkType, gps: t.gps ?? null } : { code: nextCode(), species: '', n: '', e: '', trunk: '', canopy: '', trunkType: S.job.trunkType, gps: null };
+  const f = t ? { code: t.code, species: t.species, n: t.n ?? '', e: t.e ?? '', trunk: t.trunk ?? '', canopy: t.canopy ?? '', trunkType: t.trunkType, gps: t.gps ?? null, est: { ...t.est } } : { code: nextCode(), species: '', n: '', e: '', trunk: '', canopy: '', trunkType: S.job.trunkType, gps: null, est: {} };
   for (const k of ['n', 'e']) if (typeof f[k] === 'number') f[k] = fmt(f[k], 3);
   S.draft = { id: t ? t.id : null, project: S.job.id, f, photos: t ? [...t.photos] : [], added: [], removed: [] };
   keep(); render();
@@ -93,10 +94,10 @@ function editView() {
       <p class="err" id="e-ne"></p><div id="ne-info"></div>
       ${S.job.crs === 'local' ? '' : `<button type="button" class="btn line" id="gps" data-act="gps">${ic('gps')}<span>ใช้ตำแหน่ง GPS ของมือถือ</span></button>`}</section>
     <section>${inp('species', 'ชื่อต้นไม้', '', 'text')}<div class="chips" id="chips"></div></section>
-    <section><h2>ขนาด</h2><div class="size"><div>
+    <section><h2>ขนาด</h2><button type="button" class="btn line" id="meas" data-act="measure">${ic('ruler')}วัดจากรูป</button><div class="size"><div>
       <fieldset class="seg"><legend class="vh">วิธีวัดลำต้น</legend>${[['C', 'เส้นรอบวง'], ['D', 'Ø ลำต้น']].map(([v, n]) => `<label><input type="radio" name="tt" id="tt-${v}" value="${v}" ${f.trunkType === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
-      ${inp('trunk', 'ขนาดลำต้น', 'ซม.')}<p class="hint" id="conv"></p><p class="err" id="e-trunk"></p>
-      ${inp('canopy', 'ขนาดพุ่ม (Ø เฉลี่ย)', 'ม.')}<p class="err" id="e-canopy"></p></div><figure id="fig"></figure></div></section>
+      ${inp('trunk', 'ขนาดลำต้น', 'ซม.')}<p class="hint" id="conv"></p><p class="hint warn" id="est-trunk"></p><p class="err" id="e-trunk"></p>
+      ${inp('canopy', 'ขนาดพุ่ม (Ø เฉลี่ย)', 'ม.')}<p class="hint warn" id="est-canopy"></p><p class="err" id="e-canopy"></p></div><figure id="fig"></figure></div></section>
     ${id ? '<button type="button" class="btn del" id="del" data-act="del">ลบต้นไม้นี้</button>' : ''}
   </form>
   <div class="dock ${id ? '' : 'two'}">${id ? '' : '<button class="btn line" id="saveNext" data-act="saveNext">บันทึก + ต้นถัดไป</button>'}<button class="btn orange" id="save" data-act="save">บันทึก</button></div>`;
@@ -109,6 +110,7 @@ function paintPhotos() {
 function paintLive() {
   const f = S.draft.f, n = num(f.n), e = num(f.e), tk = num(f.trunk), cn = num(f.canopy), utm = S.job.crs !== 'local';
   $('#conv').textContent = tk > 0 ? f.trunkType === 'C' ? `เท่ากับ Ø ${fmt(tk / Math.PI, 1)} ซม.` : `เท่ากับเส้นรอบวง ${fmt(tk * Math.PI, 1)} ซม.` : '';
+  for (const k of ['trunk', 'canopy']) $('#est-' + k).textContent = f.est && f.est[k] ? 'ค่าประมาณจากรูป' : '';
   $('#fig').innerHTML = symbol(cn, tk > 0 ? dia({ trunk: tk, trunkType: f.trunkType }) : 0, 112) + `<figcaption>${cn > 0 ? `พุ่ม ${fmt(cn, 1)} ม.` : 'มุมมองจากบน'}</figcaption>`;
   const inN = v => v >= 600000 && v <= 2300000, inE = v => v >= 100000 && v <= 900000;
   let h = f.gps != null ? `<p class="hint warn">พิกัดจาก GPS มือถือ คลาดเคลื่อนประมาณ ±${Math.ceil(f.gps)} ม. ถ้าต้องการความละเอียดให้กรอกค่าจากกล้องหรือ RTK</p>` : '';
@@ -140,7 +142,7 @@ async function save(next) {
   const first = Object.keys(er).find(k => er[k]);
   if (first) { $('#f-' + (first === 'ne' ? 'n' : first)).focus(); $('#e-' + first).scrollIntoView({ block: 'center' }); return; }
   const old = S.trees.find(t => t.id === d.id);
-  const t = { id: d.id || uid(), project: d.project, code, species: f.species.trim(), ...v, trunkType: f.trunkType, gps: f.gps, photos: d.photos, created: old ? old.created : Date.now(), updated: Date.now() };
+  const t = { id: d.id || uid(), project: d.project, code, species: f.species.trim(), ...v, trunkType: f.trunkType, gps: f.gps, est: { trunk: !!(f.est && f.est.trunk && v.trunk != null), canopy: !!(f.est && f.est.canopy && v.canopy != null) }, photos: d.photos, created: old ? old.created : Date.now(), updated: Date.now() };
   S.busy = true;
   try { await DB.saveTree(t, d.removed); } catch (e) { console.error(e); toast('บันทึกไม่สำเร็จ พื้นที่ในเครื่องอาจเต็ม ข้อมูลยังอยู่ในหน้านี้'); return; } finally { S.busy = false; }
   if (!d.id && S.job.trunkType !== f.trunkType) { S.job.trunkType = f.trunkType; await DB.put('projects', S.job); }
@@ -170,6 +172,16 @@ function gps() {
   gpsW = navigator.geolocation.watchPosition(p => { if (!best || p.coords.accuracy < best.accuracy) best = p.coords; lab.textContent = `±${Math.ceil(best.accuracy)} ม. แตะเพื่อใช้ค่านี้`; if (best.accuracy <= 4) gpsDone(); },
     e => gpsDone(e.code === 1 ? 'ไม่ได้รับอนุญาตให้ใช้ตำแหน่ง เปิดได้ที่ การตั้งค่า > ความเป็นส่วนตัว > บริการหาตำแหน่ง' : null), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
   gpsT = setTimeout(() => gpsDone(), 15000);
+}
+function measure() {
+  const d = S.draft;
+  if (!d.photos.length) { toast('ถ่ายรูปต้นไม้พร้อมไม้สตาฟที่ตั้งชิดต้นก่อน'); $('#photos').scrollIntoView({ block: 'center' }); return; }
+  return Measure.open(d, r => {
+    if (S.draft !== d) return; d.f.est ||= {};
+    if (r.trunk) { setF('trunk', fmt(r.trunk * 100 * (d.f.trunkType === 'C' ? Math.PI : 1), 1)); d.f.est.trunk = true; }
+    if (r.canopy) { setF('canopy', fmt(r.canopy, 2)); d.f.est.canopy = true; }
+    d.dirty = true; keep(); paintLive();
+  });
 }
 async function viewPhoto(i) {
   const p = S.draft.photos[i], b = await Img.blob(p.id), url = b ? URL.createObjectURL(b) : p.thumb, d = $('#dlg'); d.className = 'photo';
@@ -237,7 +249,7 @@ async function sample() {
 const ACT = {
   tab: b => { S.tab = b.dataset.k; render(); }, add: () => startDraft(), open: b => startDraft(S.trees.find(t => t.id === b.dataset.id)), sample,
   cancel: cancelDraft, save: () => save(), saveNext: () => save(true), cam: () => $('#cam').click(), lib: () => $('#lib').click(), gps,
-  view: b => viewPhoto(+b.dataset.i), sp: b => { setF('species', b.dataset.v); S.draft.dirty = true; keep(); paintLive(); },
+  measure, view: b => viewPhoto(+b.dataset.i), sp: b => { setF('species', b.dataset.v); S.draft.dirty = true; keep(); paintLive(); },
   swap: () => { const { n, e } = S.draft.f; setF('n', e); setF('e', n); S.draft.dirty = true; keep(); paintLive(); },
   del: async () => {
     const t = S.trees.find(x => x.id === S.draft.id);
@@ -258,8 +270,8 @@ document.addEventListener('submit', e => { e.preventDefault(); document.activeEl
 document.addEventListener('input', e => {
   const i = e.target, d = S.draft;
   if (i.id === 'q') { S.q = i.value; $('#rows').innerHTML = rows(); }
-  else if (d && i.dataset.f) { d.f[i.dataset.f] = i.value; if (i.dataset.f === 'n' || i.dataset.f === 'e') d.f.gps = null; d.dirty = true; keep(); paintLive(); }
-  else if (d && i.name === 'tt') { d.f.trunkType = i.value; d.dirty = true; keep(); paintLive(); }
+  else if (d && i.dataset.f) { d.f[i.dataset.f] = i.value; if (i.dataset.f === 'n' || i.dataset.f === 'e') d.f.gps = null; if (d.f.est) delete d.f.est[i.dataset.f]; d.dirty = true; keep(); paintLive(); }
+  else if (d && i.name === 'tt') { { const v = num(d.f.trunk); if (d.f.est && d.f.est.trunk && v > 0 && d.f.trunkType !== i.value) setF('trunk', fmt(i.value === 'C' ? v * Math.PI : v / Math.PI, 1)); } d.f.trunkType = i.value; d.dirty = true; keep(); paintLive(); }
   else if (i.name === 'lay') { S.layout = i.value; S.file = null; $('#out').innerHTML = outView(); }
   else if (i.dataset.j) { S.job[i.dataset.j] = i.dataset.j === 'name' && !i.value.trim() ? 'ไม่มีชื่องาน' : i.value; S.file = null; DB.put('projects', S.job).catch(() => toast('บันทึกข้อมูลงานไม่สำเร็จ')); }
 });
@@ -277,5 +289,8 @@ async function pickStart() {
     await pickStart(); S.draft = d; render(); if (d) toast('กู้ข้อมูลที่กรอกค้างไว้ให้แล้ว');
   } catch (e) { console.error(e); $('#view').innerHTML = '<section class="hello"><h1>เปิดที่เก็บข้อมูลในเครื่องไม่ได้</h1><p>ปิดโหมดการเลือกชมส่วนตัวของ Safari แล้วเปิดแอปใหม่</p></section>'; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
+  if ('serviceWorker' in navigator && isSecureContext) {
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => toast('มีเวอร์ชันใหม่แล้ว ปิดแล้วเปิดแอปอีกครั้งเพื่อใช้งาน'));
+    navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
+  }
 })();
